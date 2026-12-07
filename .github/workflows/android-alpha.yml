@@ -42,3 +42,29 @@ jobs:
           else
             gh release create v0.1.1-alpha android/build/KONKR-Input-Fix-alpha.apk android/build/SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title 'KONKR Input Fix 0.1.1-alpha (Android)' --notes-file android/RELEASE-NOTES.md
           fi
+      - name: Refresh the previously shared alpha download
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          mkdir -p "$tmp/new" "$tmp/old"
+          gh release download v0.1.1-alpha --repo "$GITHUB_REPOSITORY" --pattern 'KONKR-Input-Fix-alpha.apk' --pattern SHA256SUMS --dir "$tmp/new"
+          (cd "$tmp/new" && sha256sum -c SHA256SUMS)
+          gh release download v0.1.0-alpha --repo "$GITHUB_REPOSITORY" --pattern 'KONKR-Input-Fix-alpha.apk' --pattern SHA256SUMS --dir "$tmp/old"
+          if ! cmp -s "$tmp/new/KONKR-Input-Fix-alpha.apk" "$tmp/old/KONKR-Input-Fix-alpha.apk" || ! cmp -s "$tmp/new/SHA256SUMS" "$tmp/old/SHA256SUMS"; then
+            gh release upload v0.1.0-alpha "$tmp/new/KONKR-Input-Fix-alpha.apk" "$tmp/new/SHA256SUMS" --repo "$GITHUB_REPOSITORY" --clobber
+          fi
+          gh release view v0.1.0-alpha --repo "$GITHUB_REPOSITORY" --json body --jq .body > "$tmp/old-notes"
+          if ! grep -Fq 'Compatibility download updated to 0.1.1-alpha' "$tmp/old-notes"; then
+            {
+              printf '%s\n\n' '**Compatibility download updated to 0.1.1-alpha.** The APK and checksum below are identical to the [0.1.1-alpha release](https://github.com/slimpdev/konkr-pocket-fit-input-fix/releases/tag/v0.1.1-alpha), including the mandatory screen off/on dialog. The original source tag remains unchanged; use the 0.1.1-alpha tag for the matching source. If upgrading an already installed 0.1.0-alpha, reboot and uninstall it before installing the updated APK (different alpha signing key).'
+              cat "$tmp/old-notes"
+            } > "$tmp/notes"
+            gh release edit v0.1.0-alpha --repo "$GITHUB_REPOSITORY" --notes-file "$tmp/notes"
+          fi
+          mkdir -p "$tmp/verify"
+          gh release download v0.1.0-alpha --repo "$GITHUB_REPOSITORY" --pattern 'KONKR-Input-Fix-alpha.apk' --pattern SHA256SUMS --dir "$tmp/verify"
+          (cd "$tmp/verify" && sha256sum -c SHA256SUMS)
+          cmp "$tmp/verify/KONKR-Input-Fix-alpha.apk" "$tmp/new/KONKR-Input-Fix-alpha.apk"
