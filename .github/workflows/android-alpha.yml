@@ -6,8 +6,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: android-alpha-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   apk:
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,3 +32,13 @@ jobs:
             android/build/KONKR-Input-Fix-alpha.apk
             android/build/SHA256SUMS
           if-no-files-found: error
+      - name: Publish first Android prerelease
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v0.1.0-alpha --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Prerelease already exists; not overwriting its signed assets.'
+          else
+            gh release create v0.1.0-alpha android/build/KONKR-Input-Fix-alpha.apk android/build/SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title 'KONKR Input Fix 0.1.0-alpha (Android)' --notes-file android/RELEASE-NOTES.md
+          fi

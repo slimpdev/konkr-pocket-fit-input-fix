@@ -11,9 +11,13 @@ This Android app is separate from the existing Linux/InputPlumber filter. It tar
 - Runtime module replacement and xsu access from this APK have **not** yet been verified on hardware. If root or compatibility checks fail, no swap is attempted.
 - Close games, check compatibility, apply phantom-only first, cycle the screen, verify all buttons/axes/rumble. Enable the spike guard separately and test. Reboot or use Restore stock if anything fails. R3 diagnosis remains pending.
 
+## Download
+
+[GitHub Releases — APK and SHA256SUMS](https://github.com/slimpdev/konkr-pocket-fit-input-fix/releases). This is a public test build, not a verified stable APK. The initial manual phantom patch was tested on one Elite; the installer and optional guard still need device tests.
+
 ## Build
 
-Install Android SDK platform 35, build-tools 35.0.0 and Java 17+, then run `bash android/build.sh`. CI uploads an APK and SHA-256 checksum under Actions. The alpha is signed with a disposable CI key: uninstall before installing a build signed with a different key. Do not treat it as a stable release. A permanent release signing key must be configured separately.
+Install Android SDK platform 35, build-tools 35.0.0 and Java 17+, then run `bash android/build.sh`. CI uploads an APK and SHA-256 checksum under Actions. A first public prerelease is also published from the default branch. The alpha is signed with a disposable CI key: uninstall before installing a build signed with a different key. Do not treat it as a stable release. A permanent release signing key must be configured separately.
 
 ## Research
 
