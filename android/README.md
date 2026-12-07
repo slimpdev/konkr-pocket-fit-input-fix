@@ -1,4 +1,4 @@
-# KONKR Input Fix for Android — 0.1.0-alpha
+# KONKR Input Fix for Android — 0.1.1-alpha
 
 **Experimental community software. Hardware testing required before a stable release.**
 
@@ -9,7 +9,7 @@ This Android app is separate from the existing Linux/InputPlumber filter. It tar
 - Uses the vendor xsu backend, if available to the app. No Magisk installation, flashing, MCU writes, remounting or auto-start. Reboot restores the original module. The app attempts stock rollback if insertion or binding fails. Do not use during gameplay.
 - The module is patched locally from the user's stock file. No vendor module or firmware is bundled. Patcher.java and spike-guard.S document the changes.
 - Runtime module replacement and xsu access from this APK have **not** yet been verified on hardware. If root or compatibility checks fail, no swap is attempted.
-- Close games, check compatibility, apply phantom-only first, cycle the screen, verify all buttons/axes/rumble. Enable the spike guard separately and test. Reboot or use Restore stock if anything fails. R3 diagnosis remains pending.
+- Close games, check compatibility, apply phantom-only first, follow the mandatory on-screen prompt to cycle the screen using the physical power button, verify all buttons/axes/rumble. Enable the spike guard separately and test. Reboot or use Restore stock if anything fails. R3 diagnosis remains pending.
 
 ## Download
 
@@ -17,7 +17,7 @@ This Android app is separate from the existing Linux/InputPlumber filter. It tar
 
 ## Build
 
-Install Android SDK platform 35, build-tools 35.0.0 and Java 17+, then run `bash android/build.sh`. CI uploads an APK and SHA-256 checksum under Actions. A first public prerelease is also published from the default branch. The alpha is signed with a disposable CI key: uninstall before installing a build signed with a different key. Do not treat it as a stable release. A permanent release signing key must be configured separately.
+Install Android SDK platform 35, build-tools 35.0.0 and Java 17+, then run `bash android/build.sh`. CI uploads an APK and SHA-256 checksum under Actions. A public prerelease is also published from the default branch. The alpha is signed with a disposable CI key: uninstall before installing a build signed with a different key. Do not treat it as a stable release. A permanent release signing key must be configured separately.
 
 ## Research
 

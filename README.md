@@ -28,7 +28,7 @@ The known phantom-input fault was captured in raw MCU packets: the final word of
 2. Close games and open **KONKR Input Fix**.
 3. Select **Check compatibility**. If it fails, do not proceed.
 4. Leave **Experimental right-stick spike guard** off for the first test.
-5. Select **Apply selected fixes**, then turn the screen off and back on.
+5. Select **Apply selected fixes**, then follow the mandatory dialog: briefly press the physical power button to turn the screen off and on, then confirm. The same step is required after restoring the stock driver.
 6. Verify buttons, both sticks and rumble. If everything works, try the optional spike guard separately.
 
 **Alpha warning:** APK access to the vendor `xsu` root backend and the optional guard have not yet been verified on hardware. The filter can suppress a legitimate input frame. Live kernel module replacement may temporarily disable the gamepad or crash the device. No firmware or system partitions are written; reboot restores the original module. No automatic application at boot. R3 is not filtered on Android. Alpha signing keys are disposable; if a future APK cannot update an older alpha, reboot and uninstall the old APK before installing it.

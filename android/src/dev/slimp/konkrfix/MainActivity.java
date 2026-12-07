@@ -31,7 +31,7 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         ScrollView sc=new ScrollView(this);LinearLayout l=new LinearLayout(this);l.setOrientation(1);int p=(int)(20*getResources().getDisplayMetrics().density);l.setPadding(p,p,p,p);sc.addView(l);setContentView(sc);
-        label(l,"KONKR Input Fix",28);label(l,"Android alpha 0.1.0 • Pocket FIT Elite only",15);
+        label(l,"KONKR Input Fix",28);label(l,"Android alpha 0.1.1 • Pocket FIT Elite only",15);
         label(l,"Phantom buttons fix: drops the known 0x454F key frame. No firmware or system partition writes.",16);
         spikes=new CheckBox(this);spikes.setText("Experimental right-stick spike guard");spikes.setChecked(false);l.addView(spikes);
         label(l,"Optional: holds the previous right-stick position for one suspicious frame only. R3 is not filtered. A reboot restores the stock driver.",14);
@@ -53,7 +53,35 @@ public final class MainActivity extends Activity {
     private void busy(boolean b){check.setEnabled(!b);apply.setEnabled(!b);restore.setEnabled(!b);logs.setEnabled(!b);spikes.setEnabled(!b);}
     private void run(String action,boolean guard){
         busy(true);status.setText("Working…");
-        worker.execute(()->{String result;try{result=perform(action,guard);}catch(Exception e){result="FAILED: "+e.getMessage()+"\nIf the controller stopped responding, reboot using the power button.";}final String s=result;runOnUiThread(()->{status.setText(s);busy(false);});});
+        worker.execute(()->{
+            String result;
+            boolean swapped=false;
+            try {
+                result=perform(action,guard);
+                swapped=action.equals("apply")||action.equals("restore");
+            } catch(Exception e) {
+                result="FAILED: "+e.getMessage()+"\nIf the controller stopped responding, reboot using the power button.";
+                swapped=result.contains("KONKR_ROLLBACK_OK");
+            }
+            final String s=result;
+            final boolean screenCycle=swapped;
+            runOnUiThread(()->{
+                if(isFinishing()||isDestroyed())return;
+                status.setText(s);
+                busy(false);
+                if(screenCycle) showScreenCycleDialog();
+            });
+        });
+    }
+    private void showScreenCycleDialog(){
+        AlertDialog dialog=new AlertDialog.Builder(this)
+            .setTitle("Required: turn the screen off and on")
+            .setMessage("The controller driver has been reloaded.\n\n1. Briefly press the physical power button to turn the screen OFF.\n2. Press it again to turn the screen ON. Unlock if needed.\n3. Tap the button below and test the controller.\n\nDo not skip this step: the controller may not work until the screen is cycled. If it still does not respond, reboot the device.")
+            .setCancelable(false)
+            .setPositiveButton("I have turned the screen off and on",null)
+            .create();
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.show();
     }
     private String shell(String commands)throws Exception{
         File script=new File(getFilesDir(),"operation.sh");

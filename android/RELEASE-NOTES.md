@@ -1,6 +1,13 @@
-# KONKR Input Fix — Android 0.1.0-alpha
+# KONKR Input Fix — Android 0.1.1-alpha
 
-First public test build for **KONKR Pocket FIT Elite on stock Android**.
+## Changes since 0.1.0-alpha
+
+- Mandatory, non-cancelable screen-cycle dialog after a successful live driver replacement or stock restore (including successful automatic rollback).
+- The dialog explains how to turn the screen off and back on using the physical power button. Acknowledgment is manual; the app does not verify the power-button sequence.
+- Driver patch logic is unchanged.
+- This build uses a different disposable alpha signing key. If upgrading from 0.1.0-alpha, reboot first, uninstall the previous app and install this APK.
+
+Public test build for **KONKR Pocket FIT Elite on stock Android**.
 
 - Phantom multiple-button fix: drops MCU frames with the known erroneous `0x454F` button mask. The manually loaded v1 driver was tested on one Elite.
 - Optional right-stick spike guard (off by default): experimental one-frame heuristic. No R3 debounce on Android.
