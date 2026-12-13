@@ -1,7 +1,7 @@
 name: MCU Android
 on:
   push:
-    branches: [mcu-flasher-preview, main]
+    branches: [main]
     paths: ['mcu-android/**', '.github/workflows/mcu-android.yml']
   pull_request:
     paths: ['mcu-android/**', '.github/workflows/mcu-android.yml']
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   test:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || github.head_ref != 'mcu-flasher-preview'
+
     runs-on: ubuntu-latest
     timeout-minutes: 22
     defaults:
@@ -29,6 +29,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ''
       - run: |
           python -m pip install ziglang==0.14.1 unicorn==2.1.4 pyelftools==0.33
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
