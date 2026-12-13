@@ -7,6 +7,8 @@
 
 Community-developed controller fixes for the **KONKR Pocket FIT family**. Free and open source; not affiliated with AYANEO.
 
+> **Looking for the MCU firmware project?** [KONKR MCU Flasher](https://github.com/slimpdev/konkr-mcu-flasher) is a separate Android app for Pocket FIT Elite KR02 B diagnostics and local preparation of the v8.1 Alpha 6 firmware patch. Physical writes are disabled in the test build.
+
 ## Choose your platform
 
 | Fix | Stock Android | SteamOS ARM / InputPlumber |
