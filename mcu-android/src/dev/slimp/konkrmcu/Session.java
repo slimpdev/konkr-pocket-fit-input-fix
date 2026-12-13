@@ -23,7 +23,7 @@ public final class Session {
             if (!root) why.add("APK root and SELinux context unconfirmed.");
             if (!helper) why.add("Helper execution or journal access unconfirmed.");
             if (!"KR02 B".equals(variant)) why.add("Physical KR02 B identity unconfirmed.");
-            if (!uart) why.add("UART unavailable.");
+            if (!uart) why.add("UART unavailable or unconfirmed.");
             else if (!free) why.add("UART busy or ownership unknown.");
             if (!input) why.add("Controller operation unconfirmed.");
             if (!recovery) why.add("Vendor recovery unverified.");

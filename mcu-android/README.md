@@ -1,25 +1,26 @@
-# KONKR MCU Flasher — 0.1.0-preview
+# KONKR MCU Flasher · Community Edition
 
-Experimental unofficial Android app for KONKR Pocket FIT Elite (KR02 B), separate from the Input Fix kernel module. **This preview does not flash, open UART for writing, change power settings or reboot the device.** It checks device/root availability, creates the exact Alpha 6 image locally, exports it, checks a saved transfer log, and explains calibration. No vendor firmware, session logs, serial numbers or signing keys are distributed.
+**0.1.0-alpha · test builds only · physical installation and rollback locked**
 
-Import your own exact original `dfu_update_b_kr02.bin` (stock v8, 58,568 bytes). Only SHA-256 `fd48a4b0852e3f888874cf1acce4ca2cfd7225ad3b40581e144d69a6a9f1e3cd` is accepted. At file offset 0x8828 (Flash 0x08014828), 48 43 is replaced by 20 20. The candidate SHA-256 is `23b688c47f481ba1128fb61a805c63d131a9853380eaef96dc46b8e81dad0ff3`. This limits SPI slave BSY polling to 32. No input filter or calibration change. Device name/build/cached version are not proof of physical MCU variant. Do not apply to KR02 AB, regular Pocket FIT, other builds or a different MCU.
+This unofficial Android app prepares the v8.1 Alpha 6 SPI stability fix for the KONKR Pocket FIT Elite with a KR02 B controller. The two-byte change runs inside the controller. It applies no Android input filter and could affect controller behavior under both Android and Linux. The existing [Input Fix](../README.md) is a separate project with different risks.
 
-Candidate tested on one Elite: a 120-second capture had 21,173 cycles and zero detected signature errors or phantom RT events. The owner subsequently reported normal gaming on Armada OS, with calibration reset needed for RT. Universal compatibility and exact hardware cause remain unproven.
+**A failed MCU write can disable the controller.** The previous desktop workflow was tried on one handheld. The Android workflow has no physical validation. Do not enter the bootloader for this test build.
 
-## After confirmed flash and reboot
+## Try the test build
 
-After a confirmed transfer, UART release, reboot and working MCU, test buttons, both sticks and LT/RT. If a stick or trigger fails or has the wrong range, press **LB + RB + D-pad Left + B** together, then retest full range and release. This resets calibration; do not reset a working controller unnecessarily. Never use the combination during transfer or an uncertain session.
+1. Read the [compatibility matrix and installation guide](docs/Installation.md). All app text is in English.
+2. Select **Check compatibility**. A blocked status is expected. On the exact reference platform this requests the vendor root identity and tests a helper with empty input. It never requests a firmware write.
+3. Use **Test controller** and follow the [calibration guide](docs/Calibration.md). You can do this without root.
+4. If you have an authorized original, import it through the system picker. Keep a separate private backup. The app creates and checks Alpha 6 locally. Neither image ships with the app.
 
-## Build and tests
+See [Recovery](docs/Recovery.md), [FAQ](docs/FAQ.md), [Technical research](docs/Research.md), [Build and test](docs/Build.md), [Security](SECURITY.md), [Changelog](CHANGELOG.md) and [release gates](CODEX-NEXT.md).
 
-Java 17+, Android SDK platform 35, build-tools 35.0.0, Bash, zip. Run `bash build.sh`; locally signed test APK in build/. The preview signing key is disposable. Android APK build and on-device root access are not verified in this environment. No network permissions.
+## Support Development
 
-```bash
-mkdir -p build/test
-javac --release 8 -d build/test src/dev/slimp/konkrmcu/{FirmwarePatch,TransferReport}.java tests/OfflineTest.java
-java -cp build/test OfflineTest
-# Optionally use your own original and candidate images and successful log:
-java -cp build/test OfflineTest /path/to/stock.bin /path/to/alpha6.bin /path/to/alpha6-final-snapshot.log
-```
+**Enjoying KONKR MCU Flasher?**
 
-A saved transfer log is not current device state or Flash readback. The app does not infer a live success from an imported log. See CODEX-NEXT.md for integration and release gates. UI: English and Russian; Chinese localization pending.
+This project is free and open source, developed independently for the KONKR community. If it helped fix your controller, consider supporting its development.
+
+Support is entirely voluntary. Every feature and firmware operation is free. There are no ads, trackers, payment SDKs or donation prompts. The optional **Support development** link stays hidden on the home screen and in About until the author supplies a verified HTTPS address in [Config.java](src/dev/slimp/konkrmcu/Config.java). It opens outside the app.
+
+The [MIT license](../LICENSE) covers project code. No vendor firmware distribution rights are implied.

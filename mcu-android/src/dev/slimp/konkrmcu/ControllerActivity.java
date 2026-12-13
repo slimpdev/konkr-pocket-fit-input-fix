@@ -22,6 +22,13 @@ public final class ControllerActivity extends Screen {
     final InputDevice.MotionRange[] range=new InputDevice.MotionRange[8];
     int device=-1,samples;
     Graph graph;
+    Button confirm;
+    final android.hardware.input.InputManager.InputDeviceListener devices =
+        new android.hardware.input.InputManager.InputDeviceListener() {
+            public void onInputDeviceAdded(int id) { if(device<0) reset(); }
+            public void onInputDeviceChanged(int id) { if(id==device || device<0) reset(); }
+            public void onInputDeviceRemoved(int id) { if(id==device) reset(); }
+        };
     String export;
 
     @Override protected void onCreate(Bundle state) {
@@ -37,7 +44,8 @@ public final class ControllerActivity extends Screen {
                 .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"controller-test.txt"),1); }
             catch(ActivityNotFoundException e) { info("Export unavailable","No document provider found."); }
         });
-        action(page,"I tested all controls and they work",true,v->{
+        text(page,"Confirmation requires a connected controller, motion samples and an A press.",14,TEXT);
+        confirm=action(page,"I tested all controls and they work",true,v->{
             if(device<0 || samples==0 || !seen[0]) {
                 info("Test incomplete","Move the sticks and triggers and press A before confirming."); return;
             }
@@ -78,10 +86,20 @@ public final class ControllerActivity extends Screen {
                 if(r!=null && r.getRange()>0) { range[i]=r; break; }
             }
         }
+        enable(confirm,false);
         graph.invalidate();
+    }
+    void updateConfirmation() {
+        boolean ready=device>=0 && samples>0 && seen[0];
+        if(ready!=confirm.isEnabled()) enable(confirm,ready);
+    }
+    @Override protected void onPause() {
+        getSystemService(android.hardware.input.InputManager.class).unregisterInputDeviceListener(devices);
+        super.onPause();
     }
     @Override protected void onResume() {
         super.onResume();
+        getSystemService(android.hardware.input.InputManager.class).registerInputDeviceListener(devices,null);
         InputDevice d=Backend.pad();
         if((d==null?-1:d.getId())!=device) reset();
     }
@@ -98,6 +116,7 @@ public final class ControllerActivity extends Screen {
             }
             samples++;
         }
+        updateConfirmation();
         graph.postInvalidateOnAnimation();
         return true;
     }
@@ -105,6 +124,7 @@ public final class ControllerActivity extends Screen {
         if(device>=0 && e.getDeviceId()==device) for(int i=0;i<KEYS.length;i++) if(e.getKeyCode()==KEYS[i]) {
             down[i]=e.getAction()==KeyEvent.ACTION_DOWN;
             seen[i]|=down[i];
+            updateConfirmation();
             graph.invalidate();
             return true;
         }

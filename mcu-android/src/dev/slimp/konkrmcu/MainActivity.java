@@ -45,8 +45,12 @@ public final class MainActivity extends Screen {
         restore=action(right,"Restore original firmware",false,v->prepare(true));
         text(right,"Both operations are locked until every compatibility check passes. A failed write can disable the controller.",14,AMBER);
         LinearLayout session=card(page);
+        if(backend.active()) {
+            page.removeView(session);
+            page.addView(session,2);
+        }
         text(session,"Session",19,WHITE);
-        progress=text(session,"No operation in progress.",15,TEXT);
+        progress=text(session,b==null?"No operation in progress.":b.getString("message","No operation in progress."),15,TEXT);
         bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         bar.setMax(1010);
         session.addView(bar);
@@ -70,6 +74,11 @@ public final class MainActivity extends Screen {
         render();
     }
 
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        if(!backend.active() && !busy) out.putString("message",progress.getText().toString());
+    }
+
     String target() { return backend.restore()?"stock v8":"Alpha 6"; }
     void render() {
         boolean active=backend.active(), verified=backend.verified();
@@ -79,8 +88,9 @@ public final class MainActivity extends Screen {
             +"\nRoot    "+(backend.checks.root?"xsu verified":"Unconfirmed")
             +"\nCompatibility    "+(ok?"Ready":"Blocked"));
         compat.setText(backend.detail);
+        if(active) compat.setText("An existing session must be resolved first.");
         firmware.setText(verified?"Stock v8 saved • both SHA-256 checks passed":
-            "Select the original KR02 B stock v8 file. Exports require successful verification.");
+            "Select the original KR02 B stock v8 file or vendor ZIP. Exports require successful verification.");
         enable(check,!active && !busy);
         enable(select,!active && !busy);
         enable(alpha,verified && !active && !busy);
@@ -150,6 +160,10 @@ public final class MainActivity extends Screen {
                 busy=false;
                 if(isDestroyed()) return;
                 progress.setText(message);
+                if(backend.active() && live==null && foreground) {
+                    recreate();
+                    return;
+                }
                 refresh();
                 if(!backend.active() && foreground) Toast.makeText(this,message,Toast.LENGTH_LONG).show();
             });
@@ -202,7 +216,7 @@ public final class MainActivity extends Screen {
         Uri uri=data.getData();
         work(()->{
             if(request==IMPORT) {
-                backend.save(Backend.read(getContentResolver().openInputStream(uri),FirmwarePatch.SIZE));
+                backend.save(StockImport.read(getContentResolver().openInputStream(uri)));
                 return "Original saved. Alpha 6 verified locally. MCU unchanged.";
             }
             if(request==REVIEW) {

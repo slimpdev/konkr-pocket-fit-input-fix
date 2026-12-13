@@ -133,7 +133,7 @@ final class Backend {
             }
         } catch(Exception ignored) { /* Unconfirmed checks remain false. */ }
         // Never infer hardware identity, recovery readiness or mobile validation from a cache.
-        detail="Battery "+(c.battery<0?"unknown":c.battery+"%")+(c.powered?" • external power":" • no USB/AC confirmed")
+        detail=!c.platform?"Unsupported platform. Requires Pocket FIT Elite, SM8750P, sun, arm64 and Android "+BUILD+". Root and UART checks skipped.":"Battery "+(c.battery<0?"unknown":c.battery+"%")+(c.powered?" • external power":" • no USB/AC confirmed")
             +"\n"+String.join("\n",c.blockers());
         checks=c;
         return c;
@@ -141,7 +141,6 @@ final class Backend {
 
     boolean active() { return ticket.contains("id"); }
     boolean restore() { return ticket.getBoolean("restore",false); }
-    boolean checked() { return ticket.getBoolean("padChecked",false); }
     int boot() { return Settings.Global.getInt(app.getContentResolver(),Settings.Global.BOOT_COUNT,-1); }
 
     void prepare(boolean restore) throws Exception {

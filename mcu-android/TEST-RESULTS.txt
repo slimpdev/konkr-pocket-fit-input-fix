@@ -1,17 +1,24 @@
-Local Java core tested against the private original stock v8, exact Alpha 6 candidate and successful hardware transfer log:
-PASS empty image rejected
-PASS wrong same-size image rejected
-PASS matches exact Alpha 6 image
-PASS input unchanged
-PASS double patch rejected
-PASS one-byte corruption rejected
-PASS exactly two changed bytes
-PASS real successful log accepted
-PASS missing ACK rejected
-PASS failed exit rejected
-PASS out-of-order ACK rejected
-PASS error rejected
-PASS summary-only false positive rejected
+2026-12-13 | Local development checks | No physical MCU write
 
-Android APK build: NOT RUN (SDK unavailable)
-Physical APK / xsu / MCU write: NOT RUN (preview does not write)
+PASS Original preview and updated core on private reference files, 13 checks each.
+PASS SHA-256 of both 58,568-byte images, original unchanged, exactly two bytes changed.
+PASS Previous 0.13.0 transfer transcript, 1010 ordered TX/ACK pairs, quit and startup.
+PASS 92 original Python tests in an isolated Linux container.
+PASS 114 session assertions for both directions, including rejected transcripts and replayed state.
+PASS Raw and ZIP import, corrupt images, size and expansion limits.
+PASS ARM64 emulation of both original and both rebuilt executables with private images.
+     Rebuilt Alpha 6 ELF matches the original byte for byte. Stock was rebuilt with Zig Clang.
+     For each rebuilt target, four invalid images and the opposite image were rejected.
+     Ten transport cases include duplicate ACK, unexpected RX, missing authorization and missing startup.
+PASS Linux PTY with the original Alpha 6 image and with a synthetic CI fixture.
+     Success, no authorization, unexpected RX and partial ACK.
+PASS Shell power guards and settings restore with mock services.
+PASS Local APK compiled with SDK 35. Test signature v2/v3 and APK content allowlist verified.
+
+PASS Android API 35 x86_64 emulator (CI), install, blocked actions, rotation, sleep,
+     controller test screen without hardware, cold restart. No live transfer during these checks.
+
+Pending on real hardware: APK xsu context, helper staging and execution, physical B vs AB
+identification, vendor recovery, screen-off protocol, UI lifecycle during a detached operation,
+controller readings, complete installation, calibration persistence and stock restore.
+No Flash readback or public release.

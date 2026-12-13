@@ -25,7 +25,8 @@ abstract class Screen extends Activity {
     }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        backend=new Backend(this);
+        Object retained=getLastNonConfigurationInstance();
+        backend=retained instanceof Backend?(Backend)retained:new Backend(this);
         ScrollView root=new ScrollView(this);
         root.setBackgroundColor(BG);
         root.setOnApplyWindowInsetsListener((view,insets)->{
@@ -38,6 +39,7 @@ abstract class Screen extends Activity {
         root.addView(page);
         setContentView(root);
     }
+    @Override public Object onRetainNonConfigurationInstance() { return backend; }
     LinearLayout box() {
         LinearLayout l=new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);

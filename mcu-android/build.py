@@ -70,10 +70,11 @@ def build(folder):
     for p in (tests, classes, dex):
         p.mkdir()
     javac = ["javac", "-encoding", "UTF-8", "--release", "8", "-Xlint:-options"]
-    run(*javac, "-d", tests, *(SRC/(x+".java") for x in ("FirmwarePatch", "TransferReport", "Session")),
+    run(*javac, "-d", tests, *(SRC/(x+".java") for x in ("FirmwarePatch", "TransferReport", "Session", "StockImport")),
         *Path("tests").glob("*.java"))
     run("java", "-cp", tests, "OfflineTest", *sys.argv[1:])
     run("java", "-cp", tests, "SessionTest")
+    run('java', '-cp', tests, 'ImportTest', *sys.argv[1:])
     native(folder)
     if os.environ.get("MCU_NATIVE_ONLY"):
         return

@@ -46,7 +46,10 @@ def start():
 
 assert shell("getprop", "ro.kernel.qemu") == "1"
 adb("install", "-r", out/"KONKR-MCU-Flasher-0.1.0-alpha.apk")
-print("System locale", shell("getprop","persist.sys.locale"))
+shell("cmd","locale","set-app-locales",pkg,"--user","0","--locales","ru-RU")
+locale = shell("cmd","locale","get-app-locales",pkg,"--user","0")
+print("App locale requested by Android",locale)
+assert "ru-RU" in locale
 shell("wm","size","1080x1920")
 shell("wm","density","270")
 shell("settings", "put", "system", "accelerometer_rotation", "0")
@@ -61,6 +64,7 @@ time.sleep(2)
 labels = screen("Install community firmware")
 for label in ("Install community firmware","Restore original firmware"):
     assert labels[label].get("enabled") == "false"
+assert any("Unsupported platform" in label for label in labels if label)
 capture("landscape")
 shell("input", "keyevent", "KEYCODE_SLEEP")
 time.sleep(2)
@@ -71,6 +75,10 @@ shell("input", "swipe", "800", "900", "800", "100", "220")
 tap(screen("Test controller")["Test controller"])
 screen("Controller test")
 capture("controller")
+shell("input","keyevent","KEYCODE_BACK")
+tap(screen("About")["About"])
+screen("Close")
+capture("about")
 shell("am","force-stop",pkg)
 start()
 print("PASS install, English labels, blocked actions, rotation, sleep, test screen and cold restart")
