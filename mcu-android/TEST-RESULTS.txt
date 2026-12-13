@@ -3,14 +3,14 @@
 PASS Original preview and updated core on private reference files, 13 checks each.
 PASS SHA-256 of both 58,568-byte images, original unchanged, exactly two bytes changed.
 PASS Previous 0.13.0 transfer transcript, 1010 ordered TX/ACK pairs, quit and startup.
-PASS 92 original Python tests in an isolated Linux container.
+PASS 92 original Alpha 6 and 82 stock rollback Python tests in an isolated Linux container.
 PASS 114 session assertions for both directions, including rejected transcripts and replayed state.
 PASS Raw and ZIP import, corrupt images, size and expansion limits.
 PASS ARM64 emulation of both original and both rebuilt executables with private images.
      Rebuilt Alpha 6 ELF matches the original byte for byte. Stock was rebuilt with Zig Clang.
      For each rebuilt target, four invalid images and the opposite image were rejected.
      Ten transport cases include duplicate ACK, unexpected RX, missing authorization and missing startup.
-PASS Linux PTY with the original Alpha 6 image and with a synthetic CI fixture.
+PASS Linux PTY with private Alpha 6 and stock v8 images and a synthetic Alpha 6 fixture.
      Success, no authorization, unexpected RX and partial ACK.
 PASS Shell power guards and settings restore with mock services.
 PASS Local APK compiled with SDK 35. Test signature v2/v3 and APK content allowlist verified.

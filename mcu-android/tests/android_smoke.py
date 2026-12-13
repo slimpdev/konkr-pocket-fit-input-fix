@@ -27,7 +27,7 @@ def screen(label):
         shell("uiautomator", "dump", "/data/local/tmp/ui.xml")
         tree = ET.fromstring(shell("cat", "/data/local/tmp/ui.xml"))
         labels = {n.get("text"): n for n in tree.iter("node")}
-        if label in labels:
+        if any(value and value.casefold()==label.casefold() for value in labels):
             assert "Support development" not in labels
             return labels
     capture("error")

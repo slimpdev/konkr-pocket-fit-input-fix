@@ -15,6 +15,7 @@ On Linux also run the mock Android services and PTY tests with a host C compiler
 ```sh
 python tests/guards.py
 python tests/pty_host.py
+python tests/pty_host.py --stock
 (cd build && sha256sum -c SHA256SUMS)
 ```
 
@@ -28,6 +29,7 @@ Keep the original, candidate and raw 0.13.0 transcript outside the checkout. The
 python build.py /private/dfu_update_b_kr02.bin /private/dfu_update_b_kr02_v81_alpha6.bin /private/alpha6-result.log
 python tests/emulate.py /private
 python tests/pty_host.py /private/dfu_update_b_kr02_v81_alpha6.bin
+python tests/pty_host.py --stock /private/dfu_update_b_kr02.bin
 ```
 
 The private run compares the candidate byte for byte, validates a previous real log and injects faults into both ARM64 engines. It never reads MCU Flash.

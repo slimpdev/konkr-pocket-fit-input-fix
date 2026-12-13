@@ -21,6 +21,9 @@ QUIT_PACKET = bytes.fromhex('000000030000')+bytes(58)
 
 
 SOURCE=Path('native/engine.c').read_text()
+RESTORE='--stock' in sys.argv
+if RESTORE:
+    SOURCE='#define RESTORE_STOCK\n'+SOURCE
 BOOT=b'firmware updata mode runing'
 NORMAL=b'osKernel Start...\r\n'
 
@@ -47,7 +50,7 @@ def scenario(image,kind):
                         assert select.select([master],[],[],max(0,end-time.monotonic()))[0],(kind,'RX timeout')
                         out+=os.read(master,64-len(out))
                     return out
-                wait_log('READY ALPHA 6 UART');os.write(master,BOOT);wait_log('WAIT_ARM')
+                wait_log('READY STOCK V8 UART' if RESTORE else 'READY ALPHA 6 UART');os.write(master,BOOT);wait_log('WAIT_ARM')
                 assert not select.select([master],[],[],.7)[0], 'bytes before authorization'
                 if kind=='no-arm':
                     # No authorization: real 45 s deadline, continuously watch for TX.
@@ -79,8 +82,9 @@ def scenario(image,kind):
 
 if __name__=='__main__':
     if not sys.platform.startswith('linux'): raise SystemExit('Linux PTY only')
-    if len(sys.argv)>1:
-        image=Path(sys.argv[1]).read_bytes()
+    files=[f for f in sys.argv[1:] if f!='--stock']
+    if files:
+        image=Path(files[0]).read_bytes()
     else:
         # Match only an all-zero synthetic fixture in a temporary PTY-only source.
         import hashlib,re
