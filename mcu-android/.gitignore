@@ -1,0 +1,9 @@
+build/
+*.bin
+*.elf
+*.log
+*.jks
+*.keystore
+*.apk
+*.zip
+*session*.json

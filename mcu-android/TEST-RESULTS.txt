@@ -1,0 +1,17 @@
+Local Java core tested against the private original stock v8, exact Alpha 6 candidate and successful hardware transfer log:
+PASS empty image rejected
+PASS wrong same-size image rejected
+PASS matches exact Alpha 6 image
+PASS input unchanged
+PASS double patch rejected
+PASS one-byte corruption rejected
+PASS exactly two changed bytes
+PASS real successful log accepted
+PASS missing ACK rejected
+PASS failed exit rejected
+PASS out-of-order ACK rejected
+PASS error rejected
+PASS summary-only false positive rejected
+
+Android APK build: NOT RUN (SDK unavailable)
+Physical APK / xsu / MCU write: NOT RUN (preview does not write)

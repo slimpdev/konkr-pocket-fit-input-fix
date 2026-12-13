@@ -1,0 +1,10 @@
+# Integration / release gates
+
+The preview is separate from the driver fix. Do not replace existing APKs or tags. Port the previously hardware-tested Alpha 6 native transport only after validating APK xsu access and the mobile screen-off/hotkey workflow. The stock vendor image must be imported locally; never publish it or the modified firmware, private logs, serials, session tickets or signing keys.
+
+- Build SDK 35 preview and test exact import/export plus xsu read-only probe on Pocket FIT Elite. APK access to xsu is unknown; fail closed. Verify physical MCU variant, not just cached version.
+- Reuse the native ARM64 helper and stock-only rollback with exact SHA-256 gates, root-owned unique persistent session and exclusive UART ownership; verify staged files. Persist prior power settings before changes. Keep detached worker independent of UI.
+- No UART writes until a separate manual preparation and explicit write confirmation after verified boot marker; timeout, power guard (external power, charge >=60%, awake/stay-on), native termios/exclusive guard. Never auto-retry, re-arm or reboot. Mobile screen-off sequence needs dry-run and explicit hardware validation before writing.
+- Validate 1010 ordered TX/ACK plus quit/startup and successful exit, independent final state/log, UART release, then user reboot. Imported logs cannot authorize any action. Persist post-reboot calibration reminder: LB + RB + D-pad Left + B if axes or triggers fail. Test full range, restore power only after confirmed recovery. Separate stock rollback with working MCU and original hash; no blind rollback on unknown state.
+- Test app lifecycle, permission denial, malformed images, lost communication, timeout, battery drop, incomplete ACK, duplicate launch, recovery; physical write only with maintainer present and explicit permission. Release experimental APK only after hardware validation. No ABL, UFS or kernel changes.
+- Separate prerelease tag mcu-v0.1.0-alpha; stable signing key outside Git; English/Russian/Chinese; no ads or tracking; checksums, license review, recovery instructions, report actual limits.
