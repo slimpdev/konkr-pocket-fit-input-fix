@@ -1,32 +1,63 @@
 package dev.slimp.konkrmcu;
 
-import java.util.HashSet;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Offline log validation, not Flash readback or proof of a current session. */
+/** Only the exact ordered transcript counts. An imported file never becomes a session. */
 public final class TransferReport {
-    private static final String[] REQUIRED = {"ALPHA 6 SHA256 VERIFIED", "BOOT_MARKER VERIFIED", "FIRST_WRITE_ATTEMPT", "BLOCKS_SENT 1010", "ACKS_VERIFIED 1010", "QUIT_SENT 1", "STARTUP_MARKER 1", "ENGINE_CODE 0", "EXIT_CODE 0"};
-    private static final Pattern EVENT = Pattern.compile("^(TX|ACK)_BLOCK ([0-9]+) T_MS ([0-9]+)$");
-    private TransferReport() {}
-    public static boolean valid(String log) {
-        Set<String> seen = new HashSet<>(); int eventCount = 0; long last = -1;
-        for (String line : log.replace("\r\n", "\n").replace('\r','\n').split("\n")) {
-            seen.add(line);
-            if (line.startsWith("ERROR") || line.startsWith("ARM_TIMEOUT") || line.startsWith("EXIT_CODE ") && !line.equals("EXIT_CODE 0") || line.startsWith("ENGINE_CODE ") && !line.equals("ENGINE_CODE 0")) return false;
-            if (line.startsWith("TX_BLOCK") || line.startsWith("ACK_BLOCK")) {
+    private static final Pattern EVENT = Pattern.compile("(TX|ACK)_BLOCK ([0-9]+) T_MS ([0-9]+)");
+    public static final int BLOCKS = 1010;
+    public static final String[] END = {"SENDING_QUIT", "WAIT_STARTUP_MARKER",
+        "STARTUP_MARKER VERIFIED", "BLOCKS_SENT 1010", "ACKS_VERIFIED 1010",
+        "QUIT_SENT 1", "STARTUP_MARKER 1", "ENGINE_CODE 0", "EXIT_CODE 0"};
+
+    public static String[] start(boolean stock) {
+        String target = stock ? "STOCK V8" : "ALPHA 6";
+        return new String[]{target+" SHA256 VERIFIED", "READY "+target+" UART", "WAIT_BOOT_MARKER",
+            "BOOT_MARKER VERIFIED", "WAIT_ARM", "ARM_CONFIRMED", "PREWRITE_COUNTDOWN 4",
+            "PREWRITE_COUNTDOWN 3", "PREWRITE_COUNTDOWN 2", "PREWRITE_COUNTDOWN 1", "FIRST_WRITE_ATTEMPT"};
+    }
+
+    public static boolean valid(String text) {
+        return parse(text, false).complete;
+    }
+
+    public int lines, acknowledgments;
+    public boolean invalid, complete;
+
+    public static TransferReport parse(String text, boolean stock) {
+        TransferReport r = new TransferReport();
+        String[] header = start(stock);
+        long last = -1;
+        String log = text.replace("\r\n","\n");
+        if (log.endsWith("\n")) log = log.substring(0,log.length()-1);
+        if (log.isEmpty()) return r;
+        for (String line : log.split("\n",-1)) {
+            int pos = r.lines-header.length;
+            boolean ok;
+            if (pos < 0) ok = header[r.lines].equals(line);
+            else if (pos >= 3*BLOCKS) {
+                int i = pos-3*BLOCKS;
+                ok = i < END.length && END[i].equals(line);
+            } else if (pos%3 == 2) {
+                ok = line.equals("PROGRESS_ACK "+(pos/3+1));
+                if (ok) r.acknowledgments++;
+            } else {
                 Matcher m = EVENT.matcher(line);
-                if (!m.matches() || eventCount >= 2020) return false;
-                try {
-                    long t = Long.parseLong(m.group(3));
-                    if (!m.group(1).equals(eventCount % 2 == 0 ? "TX" : "ACK") || Integer.parseInt(m.group(2)) != eventCount / 2 || t < last) return false;
-                    last = t; eventCount++;
-                } catch (NumberFormatException e) { return false; }
+                ok = m.matches() && m.group(1).equals(pos%3==0 ? "TX" : "ACK")
+                    && m.group(2).equals(Integer.toString(pos/3));
+                if (ok) {
+                    try {
+                        long tick = Long.parseLong(m.group(3));
+                        ok = tick >= last;
+                        last = tick;
+                    } catch (NumberFormatException e) { ok=false; }
+                }
             }
+            if (!ok) { r.invalid=true; return r; }
+            r.lines++;
         }
-        if (eventCount != 2020) return false;
-        for (String line : REQUIRED) if (!seen.contains(line)) return false;
-        return true;
+        r.complete = r.lines == header.length+3*BLOCKS+END.length;
+        return r;
     }
 }

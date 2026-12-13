@@ -1,75 +1,252 @@
 package dev.slimp.konkrmcu;
 
-import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.Intent;
-import android.os.Build;
-import android.os.Bundle;
-import android.view.View;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
-import android.widget.Toast;
+import android.app.*;
+import android.content.*;
+import android.net.Uri;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
-import java.util.Locale;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.FutureTask;
+import java.util.concurrent.Callable;
+import static dev.slimp.konkrmcu.Session.State.*;
 
-/** Preview: offline patch, root availability probe and post-flash guidance. No UART writes. */
-public final class MainActivity extends Activity {
-    private static final int IMPORT=10, EXPORT=11, LOG=12;
-    private byte[] candidate;
-    private TextView status;
-    private Button export;
-    private boolean ru;
-    private String tr(String en,String russian) { return ru?russian:en; }
+public final class MainActivity extends Screen {
+    static final int IMPORT=1, EXPORT=2, REVIEW=3, LOG=4, BACKUP=5;
+    TextView device,compat,firmware,progress;
+    Button install,restore,alpha,backup,select,authorize,check,test;
+    ProgressBar bar;
+    Session live;
+    boolean foreground, busy, prompted;
+    final Handler timer=new Handler(Looper.getMainLooper());
+    final Runnable monitor=()->refresh();
+
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
-        ru=Locale.getDefault().getLanguage().equals("ru");
-        ScrollView scroll=new ScrollView(this); LinearLayout panel=new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL); int pad=(int)(20*getResources().getDisplayMetrics().density); panel.setPadding(pad,pad,pad,pad); scroll.addView(panel); setContentView(scroll);
-        TextView title=new TextView(this); title.setText("KONKR MCU Flasher"); title.setTextSize(26); panel.addView(title);
-        label(panel,"0.1.0-preview  |  KR02 B  |  v8.1 Alpha 6");
-        label(panel,tr("Experimental preview. Does not flash the MCU. Pocket FIT Elite only; do not use a different model or revision.","Экспериментальная версия. Не записывает MCU. Только Pocket FIT Elite; не для других моделей или ревизий."));
-        action(panel,tr("Check device / root","Проверить устройство / root"),v->probe());
-        action(panel,tr("Import original stock v8","Импортировать оригинальную stock v8"),v->open(IMPORT));
-        export=action(panel,tr("Export verified Alpha 6 image","Экспортировать проверенный образ Alpha 6"),v->{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT); i.setType("application/octet-stream"); i.addCategory(Intent.CATEGORY_OPENABLE); i.putExtra(Intent.EXTRA_TITLE,"dfu_update_b_kr02_v81_alpha6.bin"); startActivityForResult(i,EXPORT);}); export.setEnabled(false);
-        action(panel,tr("Check a saved Alpha 6 transfer log","Проверить сохранённый лог Alpha 6"),v->open(LOG));
-        status=new TextView(this); status.setTextIsSelectable(true); status.setTextSize(14); panel.addView(status);
-        label(panel,tr("After a verified flash and controller restart","После подтверждённой прошивки и перезапуска контроллера"));
-        action(panel,tr("Calibration and controller check","Калибровка и проверка контроллера"),v->calibration());
-        label(panel,tr("No firmware or device logs are bundled. No automatic calibration, flash, reboot or retry. Public preview only.","Прошивки и логи устройства не встроены. Нет автокалибровки, записи, перезагрузки или повторной прошивки. Публичный preview."));
+        text(page,"KONKR MCU Flasher",26,WHITE);
+        text(page,"COMMUNITY EDITION     /     0.1.0 ALPHA     /     TEST BUILD",12,ACCENT);
+        LinearLayout row=box();
+        if(getResources().getConfiguration().screenWidthDp>=680) row.setOrientation(LinearLayout.HORIZONTAL);
+        page.addView(row);
+        LinearLayout left=card(row), right=card(row);
+        text(left,"Device",20,WHITE);
+        device=text(left,"",15,TEXT);
+        check=action(left,"Check compatibility",true,v->work(()->{
+            backend.check();
+            return "Compatibility check complete.";
+        }));
+        compat=text(left,"",14,AMBER);
+        text(right,"Community firmware v8.1",20,WHITE);
+        text(right,"Alpha 6   /   SPI stability fix",15,ACCENT);
+        text(right,"Limits the MCU’s SPI busy wait to address false RT inputs. No input filter. Tested on one Pocket FIT Elite.",14,TEXT);
+        firmware=text(right,"",14,WHITE);
+        select=action(right,"Import original firmware",true,v->document(IMPORT,null));
+        install=action(right,"Install community firmware",false,v->prepare(false));
+        restore=action(right,"Restore original firmware",false,v->prepare(true));
+        text(right,"Both operations are locked until every compatibility check passes. A failed write can disable the controller.",14,AMBER);
+        LinearLayout session=card(page);
+        text(session,"Session",19,WHITE);
+        progress=text(session,"No operation in progress.",15,TEXT);
+        bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(1010);
+        session.addView(bar);
+        authorize=action(session,"Authorize physical write",true,v->confirm("Write "+target()+" now?",
+            "The bootloader was detected. Release all buttons and keep external power connected. This can disable the controller. Authorization expires after 45 seconds.",
+            "Write "+target(),()->work(()->{ backend.authorize(); return Backend.WARNING; })));
+        LinearLayout tools=box();
+        tools.setOrientation(row.getOrientation());
+        page.addView(tools);
+        LinearLayout input=card(tools), files=card(tools);
+        text(input,"Controller",19,WHITE);
+        test=action(input,"Test controller",false,v->controller());
+        action(input,"Controller calibration",false,v->calibration(false));
+        action(input,"About",false,v->about());
+        text(files,"Local files",19,WHITE);
+        alpha=action(files,"Export verified Alpha 6",false,v->document(EXPORT,"dfu_update_b_kr02_v81_alpha6.bin"));
+        backup=action(files,"Back up original stock v8",false,v->document(BACKUP,"dfu_update_b_kr02.bin"));
+        action(files,"Check a saved transfer log",false,v->document(REVIEW,null));
+        action(files,"View / export logs",false,v->logs());
+        support(page);
+        render();
     }
-    private void label(LinearLayout p,String text){TextView t=new TextView(this);t.setText(text);t.setTextSize(16);t.setPadding(0,12,0,12);p.addView(t);}
-    private Button action(LinearLayout p,String text,View.OnClickListener listener){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setOnClickListener(listener);p.addView(b);return b;}
-    private void open(int request){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,request);}
-    private void calibration(){new AlertDialog.Builder(this).setTitle(tr("Controller check after reboot","Проверка контроллера после перезагрузки"))
-        .setMessage(tr("Only after the transfer was confirmed, the UART released and the controller responds. Test both sticks, buttons, LT and RT. If sticks or a trigger do not work or have an incorrect range, use the vendor calibration reset: hold LB + RB + D-pad Left + B together. Then retest full range and release. This changes calibration; do not reset a working controller unnecessarily. Never do this during flashing or an uncertain session.","Только после подтверждённой передачи, освобождения UART и запуска контроллера. Проверь оба стика, кнопки, LT и RT. Если стики или триггер не работают либо диапазон некорректен, выполни штатный сброс калибровки: одновременно удерживай LB + RB + крестовина влево + B. Затем повторно проверь полный диапазон и отпускание. Сброс меняет калибровку; не делай его без необходимости. Не выполнять во время прошивки или при неопределённом состоянии."))
-        .setPositiveButton("OK",null).show();}
-    private static byte[] read(InputStream source,int limit) throws IOException {
-        if(source==null)throw new IOException("No input stream");
-        try(InputStream in=source;ByteArrayOutputStream out=new ByteArrayOutputStream()) { byte[] buffer=new byte[4096]; int n; while((n=in.read(buffer))!=-1){if(out.size()+n>limit)throw new IOException("File exceeds size limit");out.write(buffer,0,n);}return out.toByteArray(); }
+
+    String target() { return backend.restore()?"stock v8":"Alpha 6"; }
+    void render() {
+        boolean active=backend.active(), verified=backend.verified();
+        boolean ok=!busy && !active && verified && backend.checks.blockers().isEmpty();
+        device.setText("Model    "+Build.MODEL+"\nSoC    "+(Build.VERSION.SDK_INT>=31?Build.SOC_MODEL:"Unknown")
+            +"\nMCU    Unknown • physical ID required\nAndroid    "+Build.DISPLAY
+            +"\nRoot    "+(backend.checks.root?"xsu verified":"Unconfirmed")
+            +"\nCompatibility    "+(ok?"Ready":"Blocked"));
+        compat.setText(backend.detail);
+        firmware.setText(verified?"Stock v8 saved • both SHA-256 checks passed":
+            "Select the original KR02 B stock v8 file. Exports require successful verification.");
+        enable(check,!active && !busy);
+        enable(select,!active && !busy);
+        enable(alpha,verified && !active && !busy);
+        enable(backup,verified && !active && !busy);
+        enable(install,ok);
+        enable(restore,ok);
+        enable(test,!active || live!=null && live.calibrationAllowed());
+        bar.setVisibility(active?View.VISIBLE:View.GONE);
+        authorize.setVisibility(active && live!=null && live.state==WAITING_FOR_WRITE_AUTHORIZATION?View.VISIBLE:View.GONE);
+        enable(authorize,!busy);
+        if(active) {
+            String message="Session status unknown. "+Backend.WARNING;
+            if(live!=null) {
+                bar.setProgress(live.count);
+                message=target()+" • "+live.state.name().replace('_',' ')+"\n"
+                    +live.count+" / 1010 blocks acknowledged  •  "+(live.count*100/1010)+"%\n";
+                if(live.calibrationAllowed()) message+="Check the controller before completing this session.";
+                else if(live.state==TRANSFER_CONFIRMED) message+="Transfer confirmed without Flash readback. UART released. Verify restart and test the controller. Keep power connected.";
+                else if(live.state==PREPARING) message+="Waiting for the validated screen-off sequence. Keep power connected.";
+                else message+=Backend.WARNING;
+            }
+            progress.setText(message);
+        }
     }
-    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;
-        if(request==IMPORT){candidate=null;export.setEnabled(false);}
-        try {
-            if(request==IMPORT){candidate=FirmwarePatch.apply(read(getContentResolver().openInputStream(data.getData()),FirmwarePatch.SIZE));export.setEnabled(true);status.setText(tr("Exact stock image verified. Local patch created; nothing written to MCU.\nSHA-256: ","Оригинал проверен. Локальный патч создан; MCU не записан.\nSHA-256: ")+FirmwarePatch.PATCH_SHA);}
-            else if(request==EXPORT){if(candidate==null||!FirmwarePatch.PATCH_SHA.equals(FirmwarePatch.sha256(candidate)))throw new IOException("No verified image; import again");try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){if(out==null)throw new IOException("No output stream");out.write(candidate);}status.setText(tr("Exported to selected file. MCU unchanged.","Образ сохранён в выбранный файл. MCU не изменён."));}
-            else if(request==LOG){String log=new String(read(getContentResolver().openInputStream(data.getData()),2*1024*1024),StandardCharsets.UTF_8);boolean ok=TransferReport.valid(log);status.setText(ok?tr("Saved log has all 1010 ordered ACKs and success markers. Not Flash readback; not current device verification.","В сохранённом логе 1010 последовательных ACK и признаки успеха. Это не чтение Flash и не проверка текущего устройства."):tr("Log is incomplete or unconfirmed. Do not retry or reboot based on this log.","Лог неполный или не подтверждён. Не повторяй прошивку и не перезагружайся на основании такого лога."));if(ok)calibration();}
-        }catch(Exception e){status.setText(tr("Rejected: ","Отклонено: ")+e.getMessage());}
+
+    @Override protected void onResume() { super.onResume(); foreground=true; refresh(); }
+    @Override protected void onPause() { foreground=false; timer.removeCallbacks(monitor); super.onPause(); }
+
+    void refresh() {
+        timer.removeCallbacks(monitor);
+        if(!foreground || busy) return;
+        if(!backend.active()) {
+            if(live!=null) progress.setText("Controller check complete. Original power settings restored.");
+            live=null;
+            render();
+            return;
+        }
+        busy=true;
+        Backend.IO.execute(()->{
+            Session result;
+            try { result=backend.status(); } catch(Exception e) { result=null; }
+            Session current=result;
+            runOnUiThread(()->{
+                busy=false;
+                if(!foreground || isDestroyed()) return;
+                live=current;
+                render();
+                if(current!=null && current.calibrationAllowed()) {
+                    if(!prompted) { prompted=true; calibration(true); }
+                } else timer.postDelayed(monitor,current==null?3500:900);
+            });
+        });
     }
-    private static String command(String... args) throws Exception {
-        Process p=new ProcessBuilder(args).redirectErrorStream(true).start();
-        FutureTask<byte[]> task=new FutureTask<>(()->read(p.getInputStream(),8192));Thread reader=new Thread(task);reader.setDaemon(true);reader.start();
-        try {if(!p.waitFor(8,TimeUnit.SECONDS))throw new IOException("Timeout");String text=new String(task.get(2,TimeUnit.SECONDS),StandardCharsets.UTF_8).trim();if(p.exitValue()!=0)throw new IOException("Exit "+p.exitValue()+": "+text);return text;}finally{p.destroyForcibly();}
+
+    void work(Callable<String> task) {
+        if(busy) return;
+        busy=true;
+        progress.setText("Checking local data…");
+        render();
+        Backend.IO.execute(()->{
+            String result;
+            try { result=task.call(); }
+            catch(Exception e) { result=backend.active()?Backend.WARNING:
+                "Operation failed. Check file access and use the exact KR02 B stock v8 image. No automatic retry."; }
+            String message=result;
+            runOnUiThread(()->{
+                busy=false;
+                if(isDestroyed()) return;
+                progress.setText(message);
+                refresh();
+                if(!backend.active() && foreground) Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+            });
+        });
     }
-    private void probe(){status.setText(tr("Checking (read only)...","Проверка (только чтение)..."));new Thread(()->{
-        String info="Device: "+Build.DEVICE+"\nBuild: "+Build.DISPLAY+"\nABI: "+Arrays.toString(Build.SUPPORTED_ABIS);
-        boolean exact="PocketFITElite".equals(Build.DEVICE)&&"01.00_20260409_private_user".equals(Build.DISPLAY)&&Arrays.asList(Build.SUPPORTED_ABIS).contains("arm64-v8a");
-        try {if(exact){String root=command("/product/bin/xsu","id");if(!root.contains("uid=0(root)"))throw new IOException("Root not confirmed");info+="\nxsu: "+root;String mcu=command("/product/bin/xsu","cat","/data/system/aya/aya_firmware_local_version.conf");info+="\nCached MCU (not a hardware ID): "+mcu;}else info+="\nUnsupported device/build; root probe skipped.";}catch(Exception e){info+="\nxsu unconfirmed: "+e.getMessage();}
-        final String text=info+"\n"+tr("No flash capability enabled in this preview.","Запись MCU в этом preview отключена.");runOnUiThread(()->{if(!isFinishing())status.setText(text);});
-    }).start();}
+
+    void confirm(String title,String message,String yes,Runnable apply) {
+        new AlertDialog.Builder(this).setTitle(title).setMessage(message).setNegativeButton("Decline",null)
+            .setPositiveButton(yes,(dialog,which)->apply.run()).show();
+    }
+    void prepare(boolean stock) {
+        String name=stock?"original stock v8":"community Alpha 6";
+        confirm("Prepare "+name+"?","This reserves the UART and changes temporary power settings. A second confirmation is required after bootloader detection. Vendor recovery is not guaranteed.",
+            "Prepare",()->work(()->{backend.prepare(stock); return "Preparation requested."; }));
+    }
+
+    void controller() { startActivity(new Intent(this,ControllerActivity.class)); }
+    void calibration(boolean required) {
+        if(backend.active() && (live==null || !live.calibrationAllowed()) || Backend.pad()==null) {
+            info("Controller calibration","Wait for a confirmed restart and a responsive controller. "+Backend.WARNING);
+            return;
+        }
+        if(!required) {
+            confirm("Controller calibration","Continue only if the controller has started normally, responds to input and no MCU update or recovery is in progress.",
+                "Controller is running",()->calibration(true));
+            return;
+        }
+        LinearLayout body=box();
+        body.setPadding(dp(24),dp(10),dp(24),dp(12));
+        text(body,"Test both sticks, buttons and LT / RT. If a stick or trigger fails or has the wrong range, hold these buttons together to reset calibration.",16,WHITE);
+        TextView combo=text(body,"LB  +  RB  +  ←  +  B",22,ACCENT);
+        combo.setGravity(Gravity.CENTER);
+        combo.setBackground(shape(SECONDARY,12));
+        text(body,"Use D-pad Left for the arrow. Retest full travel and release. A working controller needs no reset.",15,TEXT);
+        new AlertDialog.Builder(this).setTitle("Controller calibration").setView(body)
+            .setPositiveButton("Test controller",(d,w)->controller()).setNegativeButton("Later",null).show();
+    }
+
+    void document(int request,String name) {
+        Intent i=new Intent(name==null?Intent.ACTION_OPEN_DOCUMENT:Intent.ACTION_CREATE_DOCUMENT)
+            .setType(name==null?"*/*":request==LOG?"text/plain":"application/octet-stream")
+            .addCategory(Intent.CATEGORY_OPENABLE);
+        if(name!=null) i.putExtra(Intent.EXTRA_TITLE,name);
+        try { startActivityForResult(i,request); }
+        catch(ActivityNotFoundException e) { info("Files unavailable","No document provider found."); }
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data) {
+        super.onActivityResult(request,result,data);
+        if(result!=RESULT_OK || data==null || data.getData()==null) return;
+        Uri uri=data.getData();
+        work(()->{
+            if(request==IMPORT) {
+                backend.save(Backend.read(getContentResolver().openInputStream(uri),FirmwarePatch.SIZE));
+                return "Original saved. Alpha 6 verified locally. MCU unchanged.";
+            }
+            if(request==REVIEW) {
+                String s=new String(Backend.read(getContentResolver().openInputStream(uri),512*1024),StandardCharsets.UTF_8);
+                boolean valid=TransferReport.valid(s) || TransferReport.parse(s,true).complete;
+                return valid?"Saved log has 1010 ordered ACKs and startup. No Flash readback or current device verification.":
+                    "Unconfirmed log. Do not retry or reboot based on this file.";
+            }
+            byte[] out=request==LOG?backend.log().getBytes(StandardCharsets.UTF_8):backend.image(request==BACKUP);
+            try(OutputStream stream=getContentResolver().openOutputStream(uri,"wt")) { stream.write(out); }
+            return "Export saved to your selected location.";
+        });
+    }
+
+    void logs() {
+        Backend.IO.execute(()->{
+            try {
+                String s=backend.log();
+                String excerpt=s.length()>2400?"Latest entries\n"+s.substring(s.length()-2400):s;
+                runOnUiThread(()->{ if(foreground) new AlertDialog.Builder(this).setTitle("Local diagnostics")
+                    .setMessage(excerpt).setPositiveButton("Export",(d,w)->document(LOG,"konkr-diagnostics.txt"))
+                    .setNegativeButton("Close",null).show(); });
+            } catch(Exception e) { runOnUiThread(()->{ if(foreground) info("Log unavailable",Backend.WARNING); }); }
+        });
+    }
+
+    void support(LinearLayout parent) {
+        Uri uri=Uri.parse(Config.SUPPORT_URL);
+        if(!"https".equals(uri.getScheme()) || uri.getHost()==null || uri.getUserInfo()!=null) return;
+        LinearLayout section=card(parent);
+        text(section,"Enjoying KONKR MCU Flasher?",19,WHITE);
+        text(section,"This project is free and open source, developed independently for the KONKR community. If it helped fix your controller, consider supporting its development.",15,TEXT);
+        Button link=action(section,"Support development",false,v->{
+            try { startActivity(new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE)); }
+            catch(ActivityNotFoundException e) { info("Browser unavailable","Install a browser to open this page."); }
+        });
+        link.setCompoundDrawablesWithIntrinsicBounds(getResources().getIdentifier("heart","drawable",getPackageName()),0,0,0);
+    }
+    void about() {
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout layout=box();
+        scroll.addView(layout);
+        text(card(layout),"KONKR MCU Flasher 0.1.0-alpha\nUnofficial community test build for Pocket FIT Elite. All features are free. No ads or telemetry. Firmware stays local. Physical writes are blocked pending validation.",16,WHITE);
+        support(layout);
+        new AlertDialog.Builder(this).setTitle("About").setView(scroll).setPositiveButton("Close",null).show();
+    }
 }
